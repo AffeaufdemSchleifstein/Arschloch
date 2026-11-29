@@ -2,7 +2,7 @@
 <html lang="de">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-zevPRYQmWG7kwZ/8s5ZI3cLzSPBiesF7ReZ6pwzkJZo=' https://challenges.cloudflare.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' https: blob:; connect-src 'self' https://xatfnfirvkvoxnitysmj.supabase.co wss://xatfnfirvkvoxnitysmj.supabase.co https://challenges.cloudflare.com; frame-src https://challenges.cloudflare.com; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-I6z18GFw5+5dSVRKqVNE0+o7deENIelulOVLwLmPyb4=' https://challenges.cloudflare.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' https: blob:; connect-src 'self' https://xatfnfirvkvoxnitysmj.supabase.co wss://xatfnfirvkvoxnitysmj.supabase.co https://challenges.cloudflare.com; frame-src https://challenges.cloudflare.com; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <title>Spieleabend</title>
 <meta name="theme-color" content="#2a170c">
@@ -1393,6 +1393,22 @@ body.tv #vcbar{display:none}
 .vcrow .vcu.talk{box-shadow:0 0 0 3px #4be38f,0 0 12px rgba(75,227,143,.7)}
 .vcleavebtn{background:#e5484d;color:#fff}
 @media (max-width:360px){.top .tb{gap:3px}.top .tb .iconbtn{width:28px;height:28px;font-size:13px}}
+/* Zuschauer: für einen Bot einsteigen */
+#tkbar{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom) + 12px);z-index:25;display:flex;align-items:center;gap:8px;padding:6px 6px 6px 14px;border-radius:999px;background:rgba(18,20,30,.94);border:1px solid rgba(255,255,255,.14);box-shadow:0 8px 24px rgba(0,0,0,.45);max-width:calc(100vw - 20px);animation:tkIn .45s cubic-bezier(.2,.9,.25,1.15) both}
+#tkbar .tkw{color:#fff;opacity:.75;font-size:13px;white-space:nowrap}
+#tkbar button{width:auto;margin:0;height:38px;padding:0 14px;border-radius:999px;font-size:14px;font-weight:700;white-space:nowrap}
+@media (max-width:360px){#tkbar .tkw{display:none}#tkbar{padding:6px}}
+@keyframes tkIn{from{opacity:0;transform:translate(-50%,16px)}to{opacity:1;transform:translate(-50%,0)}}
+.tklist{display:flex;flex-direction:column;gap:8px}
+.tklist button{display:flex;align-items:center;gap:10px;justify-content:flex-start;text-align:left;margin:0}
+.tklist button small{margin-left:auto;opacity:.7;font-size:12px;font-weight:600}
+/* iPad: Inhalt unter den verschwommenen oberen Systemrand (Statusleiste/Fenster-Knöpfe) rücken
+   und darunter scrollende Inhalte abdecken, damit oben nichts verschwommen aussieht */
+html.ipad #app{padding-top:calc(16px + max(env(safe-area-inset-top),34px))}
+html.ipad::after{content:'';position:fixed;left:0;right:0;top:0;height:calc(max(env(safe-area-inset-top),34px) + 10px);z-index:11;pointer-events:none;
+  background:linear-gradient(180deg,rgba(8,5,3,.9) 0,rgba(8,5,3,.75) 60%,rgba(8,5,3,0))}
+html.ipad #toast{top:calc(max(env(safe-area-inset-top),34px) + 10px)}
+html.ipad #coach{top:calc(max(env(safe-area-inset-top),34px) + 62px)}
 </style>
 </head>
 <body>
@@ -3259,6 +3275,9 @@ function sfx(k){
 }
 
 /* ---------- Push-Benachrichtigungen ---------- */
+// iPad (auch iPadOS mit Desktop-Kennung): oben liegt der verschwommene Systemrand bzw. die Fenster-Knöpfe – Inhalt etwas tiefer setzen
+const IPAD=/iPad/.test(navigator.userAgent)||(/Macintosh/.test(navigator.userAgent)&&navigator.maxTouchPoints>1);
+try{if(IPAD)document.documentElement.classList.add('ipad')}catch(e){}
 const IOS=/iPhone|iPad|iPod/.test(navigator.userAgent),STANDALONE=navigator.standalone||matchMedia('(display-mode: standalone)').matches;
 const pushSupported=()=>'serviceWorker' in navigator&&'PushManager' in window&&'Notification' in window;
 function b64u(x){const p='='.repeat((4-x.length%4)%4),b=atob((x+p).replace(/-/g,'+').replace(/_/g,'/'));return Uint8Array.from([...b].map(c=>c.charCodeAt(0)))}
@@ -3478,7 +3497,7 @@ function leave(){
   if(sub)sub.stop();sub=null;clearTimeout(botTimer);botTimer=null;clearTimeout(loadTimer);
   busy=false;commitTok++;const wasLocal=!!rstore;rstore=null;code=null;G=null;lobby=[];sel.clear();hashCode='';drafts.code='';view='home';chat=[];chatOpen=false;wheelOpen=false;$('#chatui').innerHTML='';$('#chatui')._shell=null;
   try{history.replaceState(null,'',location.pathname+location.search)}catch(e){}
-  closeModal();render();if(!wasLocal)loadMyGames();lastStatus='home';heartbeat();
+  closeModal();render();try{tkRender()}catch(e){}if(!wasLocal)loadMyGames();lastStatus='home';heartbeat();
 }
 async function shareLink(){
   const url=location.origin+location.pathname+'#'+code,text='Spiel '+(GAMES[gameOf(G)]||GAMES.arsch).name+' mit mir! Raumcode: '+code;
@@ -5534,7 +5553,7 @@ function tvHeader(){return '<div class="tvhead"><span>Raum <b>'+esc(code)+'</b><
 
 // ---------- Einbindung ----------
 // HTML des Spielbildschirms ergänzen (Spieleabend-Tafel, Fernseher-Kopf)
-function plusDecorate(h){if(!code||!G)return h;let pre='',post='';
+function plusDecorate(h){try{tkRender()}catch(e){}if(!code||!G)return h;let pre='',post='';
   if(tvMode)pre+=tvHeader();
   if(G.evening&&(G.phase==='lobby'||ROUND_END(G)||tvMode))post+=evBoard();
   if(G.phase==='lobby'&&!G.local&&!tvMode)post+='<div class="panel"><button class="ghost" data-a="tv-help">📺 Auf dem Fernseher zeigen</button></div>';
@@ -5544,6 +5563,8 @@ function plusDecorate(h){if(!code||!G)return h;let pre='',post='';
 function plusOnState(g,prev){
   if(quipsOn&&g.quip&&(!prev||!prev.quip||prev.quip.id!==g.quip.id)&&g.players[g.quip.s]){const p=g.players[g.quip.s],pe=PERSONA[p.name];
     setTimeout(()=>{floatAt(p.id,'<b>'+esc(p.name)+'</b><br>'+esc(g.quip.t),'bub quip',4600);const l=[...document.querySelectorAll('.float.quip')].pop();if(l){const r=l.getBoundingClientRect();let dx=0;if(r.right>innerWidth-8)dx=innerWidth-8-r.right;if(r.left+dx<8)dx=8-r.left;if(dx)l.style.left=(parseFloat(l.style.left)+dx)+'px'}},250)}
+  if(prev&&prev.players&&g.players&&prev.players.length===g.players.length)g.players.forEach((p,i)=>{const o=prev.players[i];
+    if(o&&o.bot&&!p.bot&&p.id!==o.id){if(p.id===myId){toast('🎮 Du spielst jetzt für '+o.name+'.');sfx('pop')}else toast('🎮 '+p.name+' spielt jetzt für '+o.name+'.')}});
   if(!prev||!prev.players||tvMode)return;const me_=mySeatOf(g);if(me_<0)return;const k=gameOf(g);
   if(k==='arsch'&&g.pile&&g.pile.by===me_&&g.pile.cards&&(!prev.pile||pileKey(g)!==pileKey(prev))&&prev.hands&&prev.hands[me_]){
     const r=rk(g.pile.cards[0]),top=(g.deck===52?RANKS52:RANKS32).length-1;coachLog.push({open:!prev.pile||!prev.pile.cards||!prev.pile.cards.length,high:r>=top-1,left:prev.hands[me_].length,multi:g.pile.cards.length>=2})}
@@ -5552,7 +5573,7 @@ function plusOnState(g,prev){
   if(g.evening&&prev.evening&&g.evening.done&&!prev.evening.done){sfx('win');try{boom('👑 Champion des Abends: '+(Object.values(g.evening.pts).sort((a,b)=>b.p-a.p)[0]||{n:'?'}).n)}catch(e){}}
 }
 function plusAct(a,v,el){
-  if(reAct(a,v)||vcAct(a))return true;
+  if(reAct(a,v)||vcAct(a)||tkAct(a,v))return true;
   switch(a){
     case 'x-tab':shopTab=v;render();return true;
     case 'x-daily':store.rpc('claim_daily',{}).then(w=>{WAL=w;sfx('win');toast('+50 Chips 🪙');render()}).catch(()=>toast('Geht gerade nicht.'));return true;
@@ -5691,6 +5712,28 @@ function vcAct(a){if(a==='vc-menu'){vcMenu();return true}
   if(a==='vc-join'){vcJoin().then(()=>{if(vcMenuOpen&&modalOpen)vcMenu()});return true}if(a==='vc-leave'){vcLeave();sfx('pop');if(vcMenuOpen&&modalOpen)vcMenu();return true}if(a==='vc-mute'){vcMute();if(vcMenuOpen&&modalOpen)vcMenu();return true}return false}
 addEventListener('pagehide',()=>{if(vc.on)vcLeave()});
 setInterval(()=>{if(code||document.getElementById('vcbar'))vcRender()},2000);
+
+// ---------- Zuschauer: für einen Bot einsteigen ----------
+function tkCan(){return !!(code&&G&&G.players&&!G.local&&!rstore&&RS().online&&!tvMode&&myId&&myName&&G.phase&&!['lobby','over','closed'].includes(G.phase)&&mySeatOf(G)<0&&G.players.some(p=>p.bot))}
+function tkRender(){let el=document.getElementById('tkbar');
+  if(!tkCan()){if(el)el.remove();return}
+  if(!el){el=document.createElement('div');el.id='tkbar';document.body.appendChild(el)}
+  const h='<span class="tkw">👀 Du schaust zu</span><button data-a="tk-open">🤖 Für einen Bot einsteigen</button>';
+  if(el._h!==h){el.innerHTML=h;el._h=h}}
+function tkOpen(){if(!tkCan())return;const bots=G.players.map((p,i)=>[p,i]).filter(([p])=>p.bot);
+  openModal('<h2 style="margin-top:0">🤖 Für einen Bot einsteigen</h2><p class="note" style="margin-top:0">Du übernimmst seinen Platz mit allen Karten und Punkten und spielst ab sofort selbst weiter.</p>'+
+    '<div class="tklist">'+bots.map(([p,i])=>'<button class="ghost" data-a="tk-take" data-v="'+i+'">'+avatar({e:'🤖',c:'#4a4d52'},'',0,30)+'<b>'+esc(p.name)+'</b>'+(G.turn===i?'<small>ist gerade dran</small>':'')+'</button>').join('')+'</div>'+
+    '<button class="ghost" data-a="modal-x" style="margin-top:8px">Abbrechen</button>')}
+let tkBusy=false;
+async function tkTake(i){if(tkBusy||!tkCan())return;tkBusy=true;closeModal();
+  const ok=await commitAct(g=>{if(mySeatOf(g)>=0||!g.players||['lobby','over','closed'].includes(g.phase))return false;const p=g.players[i];if(!p||!p.bot)return false;
+    g.players[i]={id:myId,name:String(myName).slice(0,16),bot:false};if(g.bots>0)g.bots--;
+    // Cabo: in der Anschau-Phase darf man sich die zwei Karten selbst aussuchen
+    if(gameOf(g)==='cabo'&&g.phase==='peek'&&Array.isArray(g.ready)&&g.lines&&g.lines[i]){g.ready[i]=false;g.lines[i].forEach(c=>{if(c)c.kb&=~cbBit(i)})}
+    return true});
+  tkBusy=false;if(!ok&&mySeatOf(G)<0)toast('Das hat nicht geklappt – der Platz ist schon weg.');render()}
+function tkAct(a,v){if(a==='tk-open'){tkOpen();return true}if(a==='tk-take'){tkTake(+v);return true}return false}
+setInterval(tkRender,1500);
 </script>
 </body>
 </html>
