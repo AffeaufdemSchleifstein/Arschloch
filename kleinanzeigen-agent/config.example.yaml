@@ -1,11 +1,13 @@
 # Kopiere diese Datei nach config.yaml und passe sie an.
 
 # --- Budget ---------------------------------------------------------------
-budget_pro_artikel_eur: 100      # Mehr zahlt der Agent nie für einen Artikel (harte Grenze)
+budget_pro_artikel_eur: 100      # (oder --budget beim Start) Mehr zahlt der Agent nie für einen Artikel (harte Grenze)
 gesamt_budget_eur: 300           # Sind Deals über diese Summe zugesagt, startet er keine neuen Verhandlungen
 mindest_preis_eur: 10            # Kleinkram darunter ignorieren
 
 # --- Was gesucht wird -----------------------------------------------------
+# Leerer Begriff "" = alles bis zum Budget. Beim Start überschreibbar:
+#   python agent.py run --suche "playstation 5" --budget 200
 # Leerer Begriff "" = alles. Alternativ eine fertige Such-URL aus dem Browser
 # (dort kannst du Ort/Umkreis/Kategorie einstellen und die URL kopieren).
 suchen:
@@ -14,8 +16,13 @@ suchen:
   # - url: "https://www.kleinanzeigen.de/s-berlin/preis::100/k0l3331r20"
 seiten_pro_suche: 2
 
-# Mindestens so viel unter Marktwert muss der Angebotspreis schon liegen (0.15 = 15 %)
-min_ersparnis_vs_marktwert: 0.15
+# --- Gewinn beim Weiterverkauf ----------------------------------------------
+min_gewinn_eur: 25               # mindestens so viel € Gewinn pro Artikel
+min_marge: 0.3                   # und mindestens 30 % auf den Einkaufspreis
+min_nachfrage: mittel            # hoch | mittel | niedrig – wie schnell es sich wieder verkauft
+verkaufsgebuehr_prozent: 0       # Kleinanzeigen privat: 0; eBay: ca. 11–13
+nebenkosten_pro_artikel_eur: 5   # Fahrt, Reinigung, Versandmaterial
+max_runterhandeln: 0.3           # Anzeige darf max. 30 % über deinem Limit liegen, sonst aussichtslos
 nur_privat: true                 # nur private Verkäufer
 versand_ok: true                 # false = nur Anzeigen, die Abholung erlauben
 mein_ort: ""                     # z. B. "Köln" – hilft bei Abhol-Argumenten

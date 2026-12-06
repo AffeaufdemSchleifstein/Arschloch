@@ -2,6 +2,8 @@
 
   python agent.py login       – einmalig: im Browser bei Kleinanzeigen einloggen
   python agent.py run         – Dauerbetrieb: suchen, anschreiben, verhandeln, Push bei Deal
+  python agent.py run --budget 150 --suche "playstation 5" --suche "nintendo switch"
+                              – nur nach diesen Begriffen suchen (ohne --suche: alles bis zum Budget)
   python agent.py einmal      – nur ein Durchlauf
   python agent.py status      – Übersicht über alle Verhandlungen
   python agent.py testpush    – Push-Nachricht testen
@@ -24,14 +26,23 @@ from store import Store
 CONFIG = Path(__file__).with_name("config.yaml")
 
 
-def lade_config() -> dict:
+def lade_config(args=None) -> dict:
     if not CONFIG.exists():
         sys.exit("config.yaml fehlt – kopiere config.example.yaml nach config.yaml und passe sie an.")
-    return yaml.safe_load(CONFIG.read_text(encoding="utf-8"))
+    cfg = yaml.safe_load(CONFIG.read_text(encoding="utf-8"))
+    if args is not None and args.suche:
+        cfg["suchen"] = [{"begriff": b} for b in args.suche]
+    if args is not None and args.budget:
+        cfg["budget_pro_artikel_eur"] = args.budget
+    return cfg
 
 
 def eur(x) -> str:
     return "–" if x is None else f"{x:.0f} €"
+
+
+def gewinn(cfg: dict, v: dict, preis: float) -> float:
+    return brain.netto_erloes(cfg, v["marktwert"]) - preis
 
 
 # ---------------------------------------------------------------------------- Postfach
@@ -82,6 +93,7 @@ def verhandle(cfg: dict, ka: Kleinanzeigen, db: Store, v: dict, postfach_index: 
         db.aktualisiere(v["ad_id"], status="deal", letztes_gebot=preis, notiz=zug.zusammenfassung)
         push(cfg, f"Deal! {v['titel'][:40]} für {eur(preis)}",
              f"Verkäufer ist einverstanden (Angebot war {eur(v['angebotspreis'])}). "
+             f"Weiterverkauf ~{eur(v['marktwert'])}, erwarteter Gewinn ~{eur(gewinn(cfg, v, preis))}. "
              f"Bitte selbst im Chat Abholung/Zahlung klären.\n{zug.zusammenfassung}", v["url"], prio="urgent")
         return
 
@@ -89,6 +101,7 @@ def verhandle(cfg: dict, ka: Kleinanzeigen, db: Store, v: dict, postfach_index: 
         db.aktualisiere(v["ad_id"], status="angebot_vom_verkaeufer", notiz=zug.zusammenfassung)
         push(cfg, f"Angebot: {v['titel'][:40]} für {eur(zug.verkaeufer_preis_eur)}",
              f"Liegt unter deinem Limit von {eur(v['schmerzgrenze'])} (Start war {eur(v['angebotspreis'])}). "
+             f"Erwarteter Gewinn ~{eur(gewinn(cfg, v, zug.verkaeufer_preis_eur or v['schmerzgrenze']))}. "
              f"Antworte selbst im Chat, wenn du zusagen willst.\n{zug.zusammenfassung}", v["url"])
         return
 
@@ -115,7 +128,7 @@ def verhandle(cfg: dict, ka: Kleinanzeigen, db: Store, v: dict, postfach_index: 
           and zug.verkaeufer_preis_eur is not None and abs(gebot - zug.verkaeufer_preis_eur) < 0.01):
         felder["status"] = "deal"
         push(cfg, f"Deal! {v['titel'][:40]} für {eur(gebot)}",
-             f"Agent hat zugesagt. Bitte Abholung/Zahlung im Chat klären.\n{zug.zusammenfassung}",
+             f"Agent hat zugesagt, erwarteter Gewinn ~{eur(gewinn(cfg, v, gebot))}. Bitte Abholung/Zahlung im Chat klären.\n{zug.zusammenfassung}",
              v["url"], prio="urgent")
     db.aktualisiere(v["ad_id"], **felder)
 
@@ -170,14 +183,22 @@ def suche_neue_deals(cfg: dict, ka: Kleinanzeigen, db: Store):
         if not b.kaufen or not b.funktioniert_laut_anzeige:
             print(f"  ✗ {d['titel'][:50]} ({eur(d['preis'])}): {b.grund}")
             continue
-        grenze = min(b.schmerzgrenze_eur, budget, d["preis"])
-        ersparnis = 1 - d["preis"] / b.marktwert_eur if b.marktwert_eur else 0
-        if ersparnis < cfg.get("min_ersparnis_vs_marktwert", 0.15):
-            print(f"  ✗ {d['titel'][:50]}: nur {ersparnis:.0%} unter Marktwert {eur(b.marktwert_eur)}")
+        nachfrage_ok = {"hoch": 2, "mittel": 1, "niedrig": 0}
+        if nachfrage_ok[b.nachfrage] < nachfrage_ok[cfg.get("min_nachfrage", "mittel")]:
+            print(f"  ✗ {d['titel'][:50]}: Nachfrage {b.nachfrage}")
+            continue
+        grenze = round(min(brain.max_einkaufspreis(cfg, b.wiederverkaufspreis_eur), budget, d["preis"]))
+        # Angebotspreis darf nicht zu weit über dem liegen, was sich lohnt – sonst ist Runterhandeln aussichtslos
+        if grenze <= 0 or d["preis"] > grenze * (1 + cfg.get("max_runterhandeln", 0.3)):
+            print(f"  ✗ {d['titel'][:50]} ({eur(d['preis'])}): Weiterverkauf ~{eur(b.wiederverkaufspreis_eur)}, "
+                  f"lohnt sich nur bis {eur(grenze)}")
             continue
         start = min(b.startgebot_eur, grenze)
-        print(f"  ✓ {d['titel'][:50]} – Preis {eur(d['preis'])}, Marktwert ~{eur(b.marktwert_eur)}, "
-              f"Start {eur(start)}, Limit {eur(grenze)}")
+        netto = brain.netto_erloes(cfg, b.wiederverkaufspreis_eur)
+        print(f"  ✓ {d['titel'][:50]} – Preis {eur(d['preis'])}, Weiterverkauf ~{eur(b.wiederverkaufspreis_eur)} "
+              f"(Nachfrage {b.nachfrage}, ~{b.verkaufsdauer_tage} Tage)")
+        print(f"    Start {eur(start)}, Limit {eur(grenze)} → Gewinn {eur(netto - grenze)} bis {eur(netto - start)}. "
+              f"Risiken: {b.risiken}")
         print(f"    → {b.erste_nachricht}")
         kontaktiert += 1
         if cfg.get("probelauf", True):
@@ -185,7 +206,7 @@ def suche_neue_deals(cfg: dict, ka: Kleinanzeigen, db: Store):
         if not ka.sende_an_anzeige(t["url"], b.erste_nachricht):
             kontaktiert -= 1
             continue
-        db.neue_verhandlung(t["ad_id"], t["url"], d["titel"], d["preis"], b.marktwert_eur,
+        db.neue_verhandlung(t["ad_id"], t["url"], d["titel"], d["preis"], b.wiederverkaufspreis_eur,
                             grenze, start, b.erste_nachricht)
         pause(20, 60)  # nicht im Sekundentakt Leute anschreiben
     print(f"{kontaktiert} Verkäufer angeschrieben.")
@@ -210,10 +231,14 @@ def durchlauf(cfg, args):
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("befehl", choices=["login", "run", "einmal", "status", "testpush"])
+    p.add_argument("--suche", action="append", metavar="BEGRIFF",
+                   help='nur danach suchen, z. B. --suche "playstation 5" (mehrfach möglich). '
+                        'Ohne --suche: alles bis zum Budget')
+    p.add_argument("--budget", type=float, help="max. Einkaufspreis pro Artikel in € (überschreibt config.yaml)")
     p.add_argument("--sichtbar", action="store_true")
     p.add_argument("--debug", action="store_true")
     args = p.parse_args()
-    cfg = lade_config()
+    cfg = lade_config(args)
 
     if args.befehl == "login":
         ka = Kleinanzeigen(sichtbar=True)
@@ -224,7 +249,9 @@ def main():
     elif args.befehl == "status":
         for v in Store().alle():
             print(f"[{v['status']:>22}] {v['titel'][:45]:45} Preis {eur(v['angebotspreis']):>6} "
-                  f"Gebot {eur(v['letztes_gebot']):>6} Limit {eur(v['schmerzgrenze']):>6}  {v['notiz'][:60]}")
+                  f"Gebot {eur(v['letztes_gebot']):>6} Limit {eur(v['schmerzgrenze']):>6} "
+                  f"Weiterverk. {eur(v['marktwert']):>6} Gewinn {eur(gewinn(cfg, v, v['letztes_gebot'])):>6}  "
+                  f"{v['notiz'][:50]}")
     elif args.befehl == "einmal":
         durchlauf(cfg, args)
     else:
@@ -238,7 +265,7 @@ def main():
             minuten = cfg.get("durchlauf_alle_minuten", 15)
             print(f"Nächster Durchlauf in {minuten} Minuten …\n")
             time.sleep(minuten * 60)
-            cfg = lade_config()  # Änderungen an config.yaml ohne Neustart übernehmen
+            cfg = lade_config(args)  # Änderungen an config.yaml ohne Neustart übernehmen
 
 
 if __name__ == "__main__":

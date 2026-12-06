@@ -21,6 +21,8 @@ Regeln, die immer gelten:
 - Keine Zahlungs-, Adress- oder Kontodaten nennen, nichts überweisen, keine Links anklicken lassen.
   Bei Fragen zu Zahlung/Treffpunkt: "Klären wir gerne, sobald wir uns einig sind."
 - Wenn der Verkäufer genervt ist oder klar Nein sagt: höflich bedanken und aufhören.
+- Den geplanten Weiterverkauf nicht von dir aus erwähnen. Fragt der Verkäufer direkt, wofür, nicht lügen
+  (z. B. "Ich kaufe und verkaufe nebenbei gebrauchte Sachen.").
 - Kein Spam: Nicht drängeln, keine mehrfachen Nachrichten hintereinander.
 """
 
@@ -29,9 +31,11 @@ class Bewertung(BaseModel):
     kaufen: bool
     grund: str
     funktioniert_laut_anzeige: bool
-    marktwert_eur: float
+    wiederverkaufspreis_eur: float
+    nachfrage: Literal["hoch", "mittel", "niedrig"]
+    verkaufsdauer_tage: int
+    risiken: str
     startgebot_eur: float
-    schmerzgrenze_eur: float
     erste_nachricht: str
 
 
@@ -91,30 +95,54 @@ def _strikt(schema: dict) -> dict:
     return fix(schema)
 
 
+def netto_erloes(cfg: dict, verkaufspreis: float) -> float:
+    """Was beim Weiterverkauf nach Gebühren und Nebenkosten übrig bleibt."""
+    gebuehr = cfg.get("verkaufsgebuehr_prozent", 0) / 100
+    return verkaufspreis * (1 - gebuehr) - cfg.get("nebenkosten_pro_artikel_eur", 0)
+
+
+def max_einkaufspreis(cfg: dict, verkaufspreis: float) -> float:
+    """Höchster Einkaufspreis, bei dem Mindestgewinn UND Mindestmarge noch erreicht werden."""
+    netto = netto_erloes(cfg, verkaufspreis)
+    return min(netto - cfg.get("min_gewinn_eur", 20), netto / (1 + cfg.get("min_marge", 0.3)))
+
+
 def bewerte_anzeige(cfg: dict, anzeige: dict) -> Bewertung:
     budget = cfg["budget_pro_artikel_eur"]
-    prompt = f"""Prüfe diese Kleinanzeige.
+    gebuehr = cfg.get("verkaufsgebuehr_prozent", 0)
+    prompt = f"""Prüfe diese Kleinanzeige. Mein Nutzer kauft Gebrauchtware günstig ein, um sie mit GEWINN
+weiterzuverkaufen (Kleinanzeigen/eBay). Entscheidend ist, ob sich der Artikel schnell und sicher teurer
+wieder verkaufen lässt.
 
 Anzeige:
 {json.dumps(anzeige, ensure_ascii=False, indent=2)}
 
 Vorgaben:
-- Maximales Budget pro Artikel: {budget} €
-- Der Angebotspreis soll mindestens {int(cfg['min_ersparnis_vs_marktwert']*100)} % unter dem realistischen
-  Gebraucht-Marktwert (übliche Verkaufspreise auf Kleinanzeigen/eBay) liegen.
+- Maximales Budget pro Artikel: {budget} €.
+- Ziel: mindestens {cfg.get('min_gewinn_eur', 20)} € Gewinn und mindestens {int(cfg.get('min_marge', 0.3)*100)} %
+  Marge auf den Einkaufspreis, nach {gebuehr} % Verkaufsgebühren und {cfg.get('nebenkosten_pro_artikel_eur', 0)} €
+  Nebenkosten (Fahrt, Reinigung, Versandmaterial).
+- Nur Artikel mit echter Nachfrage: gefragte Marken/Modelle, die Leute aktiv suchen (z. B. Markenelektronik,
+  Konsolen/Spiele, Apple, Kameras/Objektive, Markenwerkzeug wie Makita/Bosch Professional/Festool, LEGO-Sets,
+  Thermomix, Dyson, Retro-Hi-Fi von bekannten Marken, Markenfahrräder/E-Bike-Zubehör, Sammlerstücke …).
+  Finger weg von No-Name-Ware, Massenware ohne Wiederverkaufswert, stark verderblicher/hygienisch heikler Ware
+  (Matratzen, Unterwäsche, Kosmetik), sperrigen Möbeln ohne Markenwert, Fälschungsrisiko ohne Belege,
+  veralteter Technik ohne Sammlerwert.
 - Der Artikel muss laut Anzeige voll funktionieren. Ausschließen: "defekt", "für Bastler", "ungetestet",
-  "ohne Gewähr auf Funktion", fehlende wichtige Teile, Ersatzteile, Tausch-only, "Zu verschenken",
-  Suchanzeigen ("Suche ..."), verdächtige Anzeigen (zu gut um wahr zu sein, nur Vorkasse/Überweisung).
-- {"Nur Abholung möglich ist ok, Versand ebenfalls." if cfg.get("versand_ok", True) else "Abholung muss möglich sein."}
-- Bei "Festpreis" nur kaufen, wenn der Preis schon sehr gut ist; Startgebot dann knapp darunter.
+  "ohne Gewähr auf Funktion", fehlende wichtige Teile/Netzteile, iCloud-/Konto-gesperrte Geräte, Ersatzteile,
+  Tausch-only, "Zu verschenken", Suchanzeigen, verdächtige Anzeigen (zu gut um wahr zu sein, nur Vorkasse).
+- {"Versand und Abholung sind beide ok." if cfg.get("versand_ok", True) else "Abholung muss möglich sein."}
 
-Wenn kaufen=true:
-- marktwert_eur: deine realistische Schätzung.
-- schmerzgrenze_eur: das Maximum, das sich noch klar lohnt – höchstens {budget} € und höchstens der Angebotspreis.
-- startgebot_eur: ein ambitioniertes, aber nicht unverschämtes Eröffnungsgebot (meist 55–75 % des
-  Angebotspreises, je nach "VB"/"Festpreis" und wie gut der Preis schon ist).
-- erste_nachricht: die erste Nachricht an den Verkäufer, die das Startgebot nennt und kurz begründet.
-  Frag ggf. nebenbei nach, ob alles funktioniert. Kein "Ist das noch da?" ohne Gebot.
+Felder:
+- wiederverkaufspreis_eur: realistischer Preis, zu dem er in diesem Zustand innerhalb weniger Wochen
+  TATSÄCHLICH verkauft wird (nicht der höchste Angebotspreis anderer Inserate – eher konservativ schätzen).
+- nachfrage: hoch / mittel / niedrig; verkaufsdauer_tage: geschätzte Tage bis zum Verkauf.
+- risiken: kurz, was den Gewinn gefährden könnte (Zustand, Fälschung, fehlendes Zubehör, Preisverfall …).
+- kaufen=true nur, wenn sich bei einem realistisch verhandelbaren Preis der Zielgewinn ergibt.
+- startgebot_eur: ambitioniertes, aber nicht unverschämtes Eröffnungsgebot (meist 55–75 % des Angebotspreises,
+  je nach "VB"/"Festpreis").
+- erste_nachricht: erste Nachricht an den Verkäufer mit dem Startgebot und kurzer, ehrlicher Begründung; ggf.
+  nebenbei nach Funktion/Zubehör fragen. Den Wiederverkaufsplan NICHT erwähnen. Kein "Ist das noch da?" ohne Gebot.
 Wenn kaufen=false: Zahlen auf 0 und erste_nachricht leer."""
     return _frage(cfg, VERHALTENSREGELN, prompt, Bewertung, effort="medium")
 
@@ -127,7 +155,7 @@ def naechster_zug(cfg: dict, v: dict, max_nachrichten: int) -> Zug:
 Artikel: {v['titel']}
 Link: {v['url']}
 Angebotspreis: {v['angebotspreis']} €
-Geschätzter Marktwert: {v['marktwert']} €
+Erwarteter Wiederverkaufspreis (intern, dem Verkäufer nie nennen): {v['marktwert']} €
 Unser letztes Gebot: {v['letztes_gebot']} €
 SCHMERZGRENZE (niemals überschreiten): {v['schmerzgrenze']} €
 Bisher von uns gesendete Nachrichten: {eigene} von maximal {max_nachrichten}
