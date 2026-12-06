@@ -1,0 +1,5 @@
+config.yaml
+browser-profil/
+agent.db
+debug/
+__pycache__/

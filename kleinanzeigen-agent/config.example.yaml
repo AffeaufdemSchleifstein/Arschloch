@@ -1,0 +1,42 @@
+# Kopiere diese Datei nach config.yaml und passe sie an.
+
+# --- Budget ---------------------------------------------------------------
+budget_pro_artikel_eur: 100      # Mehr zahlt der Agent nie für einen Artikel (harte Grenze)
+gesamt_budget_eur: 300           # Sind Deals über diese Summe zugesagt, startet er keine neuen Verhandlungen
+mindest_preis_eur: 10            # Kleinkram darunter ignorieren
+
+# --- Was gesucht wird -----------------------------------------------------
+# Leerer Begriff "" = alles. Alternativ eine fertige Such-URL aus dem Browser
+# (dort kannst du Ort/Umkreis/Kategorie einstellen und die URL kopieren).
+suchen:
+  - begriff: ""
+  # - begriff: "radio"
+  # - url: "https://www.kleinanzeigen.de/s-berlin/preis::100/k0l3331r20"
+seiten_pro_suche: 2
+
+# Mindestens so viel unter Marktwert muss der Angebotspreis schon liegen (0.15 = 15 %)
+min_ersparnis_vs_marktwert: 0.15
+nur_privat: true                 # nur private Verkäufer
+versand_ok: true                 # false = nur Anzeigen, die Abholung erlauben
+mein_ort: ""                     # z. B. "Köln" – hilft bei Abhol-Argumenten
+
+# --- Verhandlung -----------------------------------------------------------
+# false (empfohlen): Bietet der Verkäufer einen Preis unter deinem Limit an, bekommst du
+#   eine Push-Nachricht und sagst selbst zu.
+# true: Der Agent sagt solche Angebote selbst zu.
+automatisch_zusagen: false
+max_nachrichten_pro_verhandlung: 6
+neue_kontakte_pro_durchlauf: 5
+neue_kontakte_pro_tag: 15
+durchlauf_alle_minuten: 15
+
+# true = nichts wird verschickt, Nachrichten werden nur angezeigt (zum Testen!)
+probelauf: true
+
+# --- Push-Nachrichten (App "ntfy", kostenlos für iOS/Android) ---------------
+# Denk dir einen langen, zufälligen Themennamen aus und abonniere ihn in der App.
+ntfy_thema: "kleinanzeigen-deals-BITTE-AENDERN-x7k2q9"
+ntfy_server: "https://ntfy.sh"
+
+# --- Claude -----------------------------------------------------------------
+modell: "claude-opus-5-5"
