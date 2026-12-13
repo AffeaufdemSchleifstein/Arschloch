@@ -5,7 +5,7 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-w/f1BTt2XYdF5YxlaHb3lu06df+gL5FYb/XRTKSEsEM=' https://challenges.cloudflare.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' https: blob:; connect-src 'self' https://xatfnfirvkvoxnitysmj.supabase.co wss://xatfnfirvkvoxnitysmj.supabase.co https://challenges.cloudflare.com; frame-src https://challenges.cloudflare.com; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <title>Spieleabend</title>
-<meta name="theme-color" content="#2a170c">
+<meta name="theme-color" content="#0e0c16">
 <meta name="description" content="Spieleabend – Arschloch, Wizard, Kniffel, Cabo, Phase 10 und Qwixx online mit Freunden, jeder auf seinem Handy.">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
@@ -1685,7 +1685,7 @@ body[data-cards=comic] .card .k,body[data-cards=comic] .card .big{font-weight:90
   --glass:rgba(16,14,26,.50);--glass-hi:rgba(255,255,255,.07);--glass-line:rgba(255,255,255,.09);
   --r-xl:26px;--r-lg:22px;--r-md:16px;--r-sm:12px;
   --sh:0 10px 30px rgba(0,0,0,.28);--sh-lo:0 4px 14px rgba(0,0,0,.22);
-  --edge:#1d110a;
+  --edge:#0e0c16;
   --font:"SF Pro Display","SF Pro Text",system-ui,-apple-system,"Segoe UI Variable","Segoe UI",Roboto,"Helvetica Neue",sans-serif;
 }
 html{background:var(--edge)}
@@ -1778,7 +1778,10 @@ table.rk th{color:var(--mute);font-weight:700}
 .tbar{background:rgba(255,255,255,.1)}
 .badge{box-shadow:0 2px 8px rgba(0,0,0,.4)}
 details summary{font-weight:700}
-.gcard{background:var(--glass);border:1px solid var(--glass-line);border-radius:var(--r-lg)}
+.gcard{background:var(--glass);border:1px solid var(--glass-line);border-radius:var(--r-lg);color:var(--ink);box-shadow:inset 0 1px 0 rgba(255,255,255,.06),var(--sh-lo)}
+.gcard .gt b{color:var(--ink)}.gcard .gt small{color:var(--mute);opacity:1}.gcard .gt em{color:color-mix(in srgb,var(--gold) 85%,#fff);opacity:1}
+.gcard:active{background:rgba(255,255,255,.1)}
+.evpick .gcard.on{background:color-mix(in srgb,var(--gold) 22%,rgba(16,14,26,.6));border-color:var(--gold);box-shadow:0 0 0 2px var(--gold)}
 .code{letter-spacing:.24em;font-weight:850}
 
 /* Sanfte Bewegung beim Antippen von Kacheln */
