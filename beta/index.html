@@ -1745,7 +1745,7 @@ input:focus,textarea:focus{border-color:var(--gold);box-shadow:0 0 0 4px color-m
 body:not(.low) .nav button{-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
 
 /* Spiel-Kopfzeile: schlanke Glas-Leiste */
-.top{position:sticky;top:calc(env(safe-area-inset-top) + 6px);z-index:20;margin:-6px -4px 12px;padding:6px 6px 6px 14px;border-radius:20px;
+.top{position:relative;z-index:20;margin:-6px -4px 12px;padding:6px 6px 6px 14px;border-radius:20px;
   background:rgba(14,12,22,.62);border:1px solid var(--glass-line);box-shadow:0 8px 24px rgba(0,0,0,.3);color:var(--ink)}
 .top .rinfo{font-size:14px;font-weight:650;color:var(--mute)}
 .top .rinfo b{color:var(--ink);letter-spacing:.12em;font-weight:800}
@@ -1775,7 +1775,6 @@ body:not(.low) .nav button{-webkit-backdrop-filter:blur(14px);backdrop-filter:bl
 /* Tabellen, Fortschritt, Kleinkram */
 table.rk th{color:var(--mute);font-weight:700}
 .rk tr.me td{background:color-mix(in srgb,var(--gold) 14%,transparent)}
-.tbar{background:rgba(255,255,255,.1)}
 .badge{box-shadow:0 2px 8px rgba(0,0,0,.4)}
 details summary{font-weight:700}
 .gcard{background:var(--glass);border:1px solid var(--glass-line);border-radius:var(--r-lg);color:var(--ink);box-shadow:inset 0 1px 0 rgba(255,255,255,.06),var(--sh-lo)}
@@ -1788,6 +1787,24 @@ details summary{font-weight:700}
 .gxp,.opp,.trm,.bpt{transition:transform .25s cubic-bezier(.3,.7,.4,1.4),box-shadow .3s}
 @media (hover:hover){button:hover:not(:disabled){filter:brightness(1.06)}}
 @media (prefers-reduced-motion:reduce){button,.gxp,.opp{transition:none}}
+
+/* Zug-Anzeige (Sanduhr): schlanke Glas-Pille statt Kasten */
+.tbar{background:rgba(14,12,22,.55);border:1px solid var(--glass-line);border-radius:99px;padding:7px 14px;margin:10px 0 8px;min-height:0;box-shadow:inset 0 1px 0 rgba(255,255,255,.05)}
+body:not(.low) .tbar{-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
+.tbar .tl{font-size:13px;font-weight:600}
+.tbar .tt{height:6px;background:rgba(255,255,255,.1)}
+.tbar .tt i{background:linear-gradient(90deg,color-mix(in srgb,var(--gold) 70%,#fff),var(--gold));box-shadow:0 0 10px color-mix(in srgb,var(--gold) 55%,transparent)}
+.tbar.hot .tt i{background:linear-gradient(90deg,#ff8a7a,#e5484d);box-shadow:0 0 10px rgba(229,72,77,.6)}
+.tbar b{font-size:13.5px;font-weight:800}
+.tdp .tbar{background:rgba(255,255,255,.1);border:0;padding:0;margin:0;box-shadow:none;border-radius:9px}
+/* Aktionsknöpfe unten (Passen / Legen) */
+.actions .ghost{background:rgba(22,19,32,.82);border:1px solid var(--glass-line);color:var(--ink)}
+body:not(.low) .actions .ghost{-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
+.actions button:disabled{filter:none;opacity:.5;box-shadow:none}
+/* Punktestand-Knopf nicht unter der festen Kopfzeile verstecken */
+.top+.ov{margin-top:4px}
+.ov .ovb{background:var(--glass-hi);border-color:var(--glass-line);color:var(--ink)}
+.mebar{color:var(--mute)}
 </style>
 </head>
 <body>
